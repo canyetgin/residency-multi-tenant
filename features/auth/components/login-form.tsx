@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { toast } from "@/components/ui/toast"
+import { env } from "@/env"
 import { loginAction } from "@/features/auth/actions"
 import { Link } from "@/i18n/navigation"
 import { loginSchema, type LoginInput } from "@/schemas/auth.schema"
@@ -111,7 +112,7 @@ export const LoginForm = () => {
             <Field data-invalid={fieldState.invalid}>
               <Turnstile
                 ref={turnstileRef}
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY as string}
+                siteKey={env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
                 onSuccess={(token) => field.onChange(token)}
                 onExpire={() => {
                   field.onChange("")

@@ -1,8 +1,8 @@
-import { Locale, routing } from "@/i18n/routing"
+import { env } from "@/env"
+import { DEFAULT_LOCALE, Locale, routing } from "@/i18n/routing"
 import type { Metadata, MetadataRoute } from "next"
 import "server-only"
 
-export const HOME = process.env.HOME_URL
 export const LOCALES = routing.locales
 
 type SiteMapImage = NonNullable<MetadataRoute.Sitemap[number]["images"]>[number]
@@ -12,7 +12,7 @@ export const buildLocalizedUrl = (path: `/${string}`): Record<Locale, string> =>
   const normalizedPath = path === "/" ? "" : path.replace(/\/+$/, "")
 
   return Object.fromEntries(
-    LOCALES.map((locale) => [locale, encodeURI(`${HOME}/${locale}${normalizedPath}`)])
+    LOCALES.map((locale) => [locale, encodeURI(`${env.HOST_NAME}/${locale}${normalizedPath}`)])
   ) as Record<Locale, string>
 }
 
@@ -26,7 +26,7 @@ export const buildPageAlternates = (
     canonical: localizedUrls[locale],
     languages: {
       ...localizedUrls,
-      "x-default": localizedUrls[routing.defaultLocale], // for best practise. if the locale wont match w/ user's locale, this will be default.
+      "x-default": localizedUrls[DEFAULT_LOCALE], // for best practise. if the locale wont match w/ user's locale, this will be default.
     },
   }
 }
@@ -53,7 +53,7 @@ export const buildSitemapEntries = ({
     alternates: {
       languages: {
         ...localizedUrls,
-        "x-default": localizedUrls[routing.defaultLocale], // for best practise. if the locale wont match w/ user's locale, this will be default.
+        "x-default": localizedUrls[DEFAULT_LOCALE], // for best practise. if the locale wont match w/ user's locale, this will be default.
       },
     },
   }))

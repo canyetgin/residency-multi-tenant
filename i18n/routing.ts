@@ -1,9 +1,9 @@
 import { defineRouting } from "next-intl/routing"
 
-const locales = ["en", "tr"] as const
+const LOCALES = ["en", "tr"] as const
 
 export const routing = defineRouting({
-  locales,
+  locales: LOCALES,
   defaultLocale: "en",
   // disabled default alternate headers because lib/seo.ts (we imort it in sitemap and pages) handles everything consistently:
   // 1. next-intl only sets hreflang in http headers, it never generates canonical tags
@@ -12,5 +12,7 @@ export const routing = defineRouting({
   // 4. it relies on incoming request host headers instead of guaranteeing our exact production domain
   alternateLinks: false,
 })
+
+export const DEFAULT_LOCALE = routing.defaultLocale
 
 export type Locale = (typeof routing.locales)[number]

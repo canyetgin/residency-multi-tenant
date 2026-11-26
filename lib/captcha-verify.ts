@@ -1,3 +1,4 @@
+import { env } from "@/env"
 import {
   captchaVerifyInputSchema,
   turnstileResponseSchema,
@@ -28,14 +29,6 @@ export const verifyCaptcha = async ({
   captchaToken,
   expectedAction,
 }: CaptchaVerifyInput): Promise<void> => {
-  const verifyUrl = process.env.TURNSTILE_VERIFY_URL
-  const expectedHostname = process.env.TURNSTILE_HOSTNAME
-  const secret = process.env.TURNSTILE_SECRET_KEY
-
-  if (!verifyUrl || !expectedHostname || !secret) {
-    throw new Error("captchaVerificationNotConfigured")
-  }
-
   const parsedInput = captchaVerifyInputSchema.safeParse({ captchaToken, expectedAction })
 
   if (!parsedInput.success) {
@@ -49,11 +42,11 @@ export const verifyCaptcha = async ({
     headerStore.get("x-real-ip") ||
     undefined // in dev environment, the remote IP might not be available
 
-  const captchaResponse = await fetch(verifyUrl, {
+  const captchaResponse = await fetch(env.TURNSTILE_VERIFY_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      secret,
+      secret: env.TURNSTILE_SECRET_KEY,
       response: parsedInput.data.captchaToken,
       action: parsedInput.data.expectedAction,
       ...(remoteip && { remoteip }),
@@ -91,7 +84,7 @@ export const verifyCaptcha = async ({
     throw new Error("captchaVerificationActionMismatch")
   }
 
-  if (verification.hostname !== expectedHostname) {
+  if (verification.hostname !== env.HOST_NAME) {
     throw new Error("captchaVerificationHostnameMismatch")
   }
 }

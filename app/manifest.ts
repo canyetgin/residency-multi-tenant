@@ -1,10 +1,10 @@
-import { routing } from "@/i18n/routing"
+import { DEFAULT_LOCALE } from "@/i18n/routing"
 import { MetadataRoute } from "next"
 import { getTranslations } from "next-intl/server"
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const t = await getTranslations({
-    locale: routing.defaultLocale,
+    locale: DEFAULT_LOCALE,
     namespace: "metadata",
   })
 
