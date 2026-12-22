@@ -3,11 +3,11 @@ import type { AUTH_ACTION_ERROR_CODES } from "./constants"
 
 export type AuthActionErrorCode = (typeof AUTH_ACTION_ERROR_CODES)[number]
 
-export type AuthActionResponse = {
+export type AuthActionResponse = Promise<{
   error: AuthActionErrorCode
-}
+}>
 
-export type OTPResendActionResponse =
+export type OTPResendActionResponse = Promise<
   | {
       success: true
       expiresAt: number
@@ -16,16 +16,23 @@ export type OTPResendActionResponse =
       success: false
       error: OTPErrorCode
     }
+>
 
-export type OTPResetSessionActionResponse = {
+export type OTPResetSessionActionResponse = Promise<{
   error: OTPErrorCode
-}
+}>
 
-export type OTPVerifyActionResponse = {
+export type OTPVerifyActionResponse = Promise<{
   error: OTPErrorCode
-}
+}>
 
-export type GetOTPStateQueryResponse = {
+export type GetOTPStateQueryResponse = Promise<{
   expiresAt: number
   remainingSeconds: number
-} | null
+} | null>
+
+export type OTPFormProps = {
+  expiresAt: number
+  initialCountdown: number
+  formPatternAsString: string
+}

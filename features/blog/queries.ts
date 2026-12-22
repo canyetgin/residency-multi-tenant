@@ -1,41 +1,91 @@
-import { DEFAULT_LOCALE } from "@/i18n/routing"
-import { articleDTOSchema, Articles, articlesDTOSchema, type Article } from "@/schemas/blog.schema"
+import { DEFAULT_LOCALE, LOCALES } from "@/i18n/routing"
+import {
+  articleDTOSchema,
+  articlesDTOSchema,
+  categoriesDTOSchema,
+  categoryDTOSchema,
+  GetArticlesParams,
+  GetArticlesParamsSchema,
+  GetCategoriesParams,
+  GetCategoriesParamsSchema,
+} from "@/schemas/blog.schema"
+import { BySlugParamsSchema, PaginationMetaSchema } from "@/schemas/common.schema"
 import { cacheLife, cacheTag } from "next/cache"
 import qs from "qs"
 import "server-only"
 import {
   ARTICLE_FIELDS,
   ARTICLE_POPULATE,
-  DEFAULT_BLOG_PAGE_SIZE,
+  CATEGORY_FIELDS,
+  CATEGORY_POPULATE,
   STRAPI_API_TOKEN,
   STRAPI_URL,
 } from "./constants"
-import { StrapiPagination } from "./types"
+import {
+  GetAllArticlesResponse,
+  GetAllCategoriesResponse,
+  GetArticleBySlugResponse,
+  GetCategoryBySlugResponse,
+  GetPaginatedArticlesResponse,
+  GetPaginatedCategoriesResponse,
+} from "./types"
 
 //shouldnt accept any params and NEVER EVER expose this to client since client never can be request for 500000 articles and crashes the server or db etc.
 //we need this func for buildtime purposes such as generateStaticParams and sitemap link generation :).
-export async function getAllArticles() {
+export async function getAllArticles(): GetAllArticlesResponse {
   "use cache"
-  cacheLife("days")
+  cacheLife("weeks")
   cacheTag("articles")
+
+  const results = await Promise.all(
+    LOCALES.map(async (locale) => {
+      const query = qs.stringify(
+        {
+          locale,
+          fields: [...ARTICLE_FIELDS, "updatedAt"],
+          sort: ["publishedAt:desc"],
+          populate: {
+            cover: { fields: ["url"] },
+            localizations: { fields: ["locale", "slug", "title"] },
+          },
+        },
+        { encodeValuesOnly: true }
+      )
+
+      const res = await fetch(`${STRAPI_URL}/api/articles?${query}`, {
+        headers: { Authorization: `Bearer ${STRAPI_API_TOKEN}` },
+      })
+
+      if (!res.ok) {
+        throw new Error(`Strapi API error`)
+      }
+
+      const json = await res.json()
+      const parsed = articlesDTOSchema.safeParse(json?.data)
+      if (!parsed.success) {
+        throw new Error(`Invalid Strapi articles response`)
+      }
+
+      return parsed.data
+    })
+  )
+
+  return results.flat()
 }
 
-export async function getPaginatedArticles({
-  locale = DEFAULT_LOCALE,
-  page = 1,
-  pageSize = DEFAULT_BLOG_PAGE_SIZE,
-  categorySlug,
-}: {
-  locale?: string
-  page?: number
-  pageSize?: number
-  categorySlug?: string
-} = {}): Promise<{ articles: Articles; pagination: StrapiPagination }> {
+export async function getPaginatedArticles(
+  rawParams: GetArticlesParams = {}
+): GetPaginatedArticlesResponse {
   "use cache"
-  cacheLife("days")
-  cacheTag("articles", `articles-${locale}`) // HOW TO DO EFFİCENTLY WİTHOUT SO MUCH CACHE TAGS ? ayrıca category based ayırmak daha dogru olur galiba her cat kendi içinde ayrıca cache için. endustry nasıl yapıyor
-  //gpt astraya sor sneior production grade, sunu da sor nextjs 16.4.6 ya gore cache tag bir tane verip diğerini vermeyim mi eğer next zaten parama gore yapıyorsa. validaiton senaryolarını da considere etmeli ama. ve tüm kodu scheme ile gonder verify etsin.
-  // tüm kodu schema ile ebraber gondermeyi unutma.
+  const parsedParams = GetArticlesParamsSchema.safeParse(rawParams)
+  if (!parsedParams.success) {
+    throw new Error(`Invalid getPaginatedArticles params`)
+  }
+
+  const { locale, page, pageSize, categorySlug } = parsedParams.data
+  cacheLife("weeks")
+  cacheTag("articles", `articles-${locale}`)
+
   const query = qs.stringify(
     {
       locale,
@@ -55,31 +105,41 @@ export async function getPaginatedArticles({
   })
 
   if (!res.ok) {
-    throw new Error(`Strapi API error (${res.status}): ${await res.text()}`)
+    throw new Error(`Strapi API error`)
   }
 
   const json = await res.json()
 
-  const articles = articlesDTOSchema.parse(json?.data)
-  const pagination = json?.meta?.pagination ?? {
-    page,
-    pageSize,
-    pageCount: 0,
-    total: 0,
+  const parsedArticles = articlesDTOSchema.safeParse(json?.data)
+  if (!parsedArticles.success) {
+    throw new Error(`Invalid Strapi articles response`)
   }
+
+  const parsedMeta = PaginationMetaSchema.safeParse(json?.meta)
+  if (!parsedMeta.success) {
+    throw new Error(`Invalid Strapi pagination response`)
+  }
+
   return {
-    articles,
-    pagination,
+    articles: parsedArticles.data,
+    pagination: parsedMeta.data.pagination,
   }
 }
 
 export async function getArticleBySlug(
-  slug: string,
-  locale = DEFAULT_LOCALE
-): Promise<Article | null> {
+  rawSlug: string,
+  rawLocale: string = DEFAULT_LOCALE
+): GetArticleBySlugResponse {
   "use cache"
-  cacheLife("days")
-  cacheTag("articles", `articles-${locale}`, `article-${slug}-${locale}`)
+  const parsedParams = BySlugParamsSchema.safeParse({ slug: rawSlug, locale: rawLocale })
+  if (!parsedParams.success) {
+    throw new Error(`Invalid getArticleBySlug params`)
+  }
+
+  const { slug, locale } = parsedParams.data
+  cacheLife("weeks")
+  cacheTag(`article-${locale}-${slug}`)
+
   const query = qs.stringify(
     {
       locale,
@@ -95,11 +155,151 @@ export async function getArticleBySlug(
   })
 
   if (!res.ok) {
-    throw new Error(`Strapi API error (${res.status}): ${await res.text()}`)
+    throw new Error(`Strapi API error  `)
   }
 
   const json = await res.json()
-  const article = articleDTOSchema.parse(json?.data?.[0])
+  const rawItem = json?.data?.[0]
+  if (!rawItem) return null
 
-  return article ?? null
+  const parsedArticle = articleDTOSchema.safeParse(rawItem)
+  if (!parsedArticle.success) {
+    throw new Error(`Invalid Strapi article response`)
+  }
+
+  return parsedArticle.data
+}
+
+//shouldnt accept any params and NEVER EVER expose this to client.
+//we need this func for buildtime purposes such as generateStaticParams and sitemap link generation :).
+export async function getAllCategories(): GetAllCategoriesResponse {
+  "use cache"
+  cacheLife("weeks")
+  cacheTag("categories")
+
+  const results = await Promise.all(
+    LOCALES.map(async (locale) => {
+      const query = qs.stringify(
+        {
+          locale,
+          fields: CATEGORY_FIELDS,
+          sort: ["name:asc"],
+          populate: CATEGORY_POPULATE,
+        },
+        { encodeValuesOnly: true }
+      )
+
+      const res = await fetch(`${STRAPI_URL}/api/categories?${query}`, {
+        headers: { Authorization: `Bearer ${STRAPI_API_TOKEN}` },
+      })
+
+      if (!res.ok) {
+        throw new Error(`Strapi API error`)
+      }
+
+      const json = await res.json()
+      const parsedCategories = categoriesDTOSchema.safeParse(json?.data)
+      if (!parsedCategories.success) {
+        throw new Error(`Invalid Strapi categories response`)
+      }
+
+      return parsedCategories.data
+    })
+  )
+
+  return results.flat()
+}
+
+export async function getPaginatedCategories(
+  rawParams: GetCategoriesParams = {}
+): GetPaginatedCategoriesResponse {
+  "use cache"
+  const parsedParams = GetCategoriesParamsSchema.safeParse(rawParams)
+  if (!parsedParams.success) {
+    throw new Error(`Invalid getPaginatedCategories params `)
+  }
+
+  const { locale, page, pageSize } = parsedParams.data
+  cacheLife("weeks")
+  cacheTag("categories", `categories-${locale}`)
+
+  const query = qs.stringify(
+    {
+      locale,
+      fields: CATEGORY_FIELDS,
+      sort: ["name:asc"],
+      pagination: { page, pageSize },
+      populate: CATEGORY_POPULATE,
+    },
+    { encodeValuesOnly: true }
+  )
+
+  const res = await fetch(`${STRAPI_URL}/api/categories?${query}`, {
+    headers: { Authorization: `Bearer ${STRAPI_API_TOKEN}` },
+  })
+
+  if (!res.ok) {
+    throw new Error(`Strapi API error`)
+  }
+
+  const json = await res.json()
+
+  const parsedCategories = categoriesDTOSchema.safeParse(json?.data)
+  if (!parsedCategories.success) {
+    throw new Error(`Invalid Strapi categories response`)
+  }
+
+  const parsedMeta = PaginationMetaSchema.safeParse(json?.meta)
+  if (!parsedMeta.success) {
+    throw new Error(`Invalid Strapi pagination response`)
+  }
+
+  return {
+    categories: parsedCategories.data,
+    pagination: parsedMeta.data.pagination,
+  }
+}
+
+export async function getCategoryBySlug(
+  rawSlug: string,
+  rawLocale: string = DEFAULT_LOCALE
+): GetCategoryBySlugResponse {
+  "use cache"
+  const parsedParams = BySlugParamsSchema.safeParse({ slug: rawSlug, locale: rawLocale })
+  if (!parsedParams.success) {
+    throw new Error(`Invalid getCategoryBySlug params`)
+  }
+
+  const { slug, locale } = parsedParams.data
+  cacheLife("weeks")
+  cacheTag(`category-${locale}-${slug}`)
+
+  const query = qs.stringify(
+    {
+      locale,
+      fields: CATEGORY_FIELDS,
+      filters: { slug: { $eq: slug } },
+      populate: CATEGORY_POPULATE,
+    },
+    { encodeValuesOnly: true }
+  )
+
+  const res = await fetch(`${STRAPI_URL}/api/categories?${query}`, {
+    headers: { Authorization: `Bearer ${STRAPI_API_TOKEN}` },
+  })
+
+  if (!res.ok) {
+    throw new Error(`Strapi API error`)
+  }
+
+  const json = await res.json()
+  const rawItem = json?.data?.[0]
+  if (!rawItem) return null
+
+  const parsedCategory = categoryDTOSchema.safeParse(rawItem)
+  if (!parsedCategory.success) {
+    throw new Error(`Invalid Strapi category response????`)
+  }
+
+  return parsedCategory.data
 }

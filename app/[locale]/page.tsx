@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("title"),
     description: t("description"),
-    alternates: buildPageAlternates(locale, "/"),
+    alternates: buildPageAlternates("/", locale),
   }
 }
 
@@ -33,7 +33,7 @@ export default async function Page() {
           (Press <kbd>d</kbd> to toggle dark mode)
         </div>
       </div>
-      <Link href="/to-non-existing-page">To Non Existing Page</Link>
+      <Link href="/about">About</Link>
       <ThemeSwitcher />
       <LocaleSwitcher />
     </div>

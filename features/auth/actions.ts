@@ -25,10 +25,7 @@ import type {
 //TODO - remove all delay functions when will implement better auth,
 // it's only for simulating network latency during development
 
-export async function loginAction(
-  values: LoginInput,
-  next?: string | null
-): Promise<AuthActionResponse> {
+export async function loginAction(values: LoginInput, next?: string | null): AuthActionResponse {
   try {
     const parsedInput = loginSchema.safeParse(values)
 
@@ -67,7 +64,7 @@ export async function loginAction(
   return redirect("/auth/verify", RedirectType.replace)
 }
 
-export async function otpResendAction(): Promise<OTPResendActionResponse> {
+export async function otpResendAction(): OTPResendActionResponse {
   try {
     const cookieStore = await cookies()
     const currentOtp = cookieStore.get(AUTH_OTP_COOKIE_NAME)
@@ -110,7 +107,7 @@ export async function otpResendAction(): Promise<OTPResendActionResponse> {
 export async function otpVerifyAction(
   values: OTPInput,
   next?: string | null
-): Promise<OTPVerifyActionResponse> {
+): OTPVerifyActionResponse {
   try {
     const parsedInput = OTPSchema.safeParse(values)
 
@@ -162,7 +159,7 @@ export async function otpVerifyAction(
   return redirect("/auth/verify", RedirectType.replace)
 }
 
-export async function otpResetSessionAction(): Promise<OTPResetSessionActionResponse> {
+export async function otpResetSessionAction(): OTPResetSessionActionResponse {
   try {
     await otpDeleteCookie({ cookieName: AUTH_OTP_COOKIE_NAME })
     await delay(2000)

@@ -12,7 +12,7 @@ export async function getSession(): Promise<boolean> {
   return Boolean(sessionCookie?.value)
 }
 
-export async function getOTPState(): Promise<GetOTPStateQueryResponse> {
+export async function getOTPState(): GetOTPStateQueryResponse {
   await connection()
   const cookieStore = await cookies()
   const expiresAtCookie = cookieStore.get(AUTH_OTP_COOKIE_NAME)

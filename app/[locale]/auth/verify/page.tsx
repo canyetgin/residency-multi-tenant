@@ -1,4 +1,5 @@
 import { OTPForm } from "@/features/auth/components/otp-form"
+import { OTP_DIGITS_ONLY_RULE } from "@/features/auth/constants"
 import { getOTPState, getSession } from "@/features/auth/queries"
 import { redirect } from "@/i18n/navigation"
 import { Metadata } from "next"
@@ -37,5 +38,12 @@ export default async function OTPPage() {
     })
   }
 
-  return <OTPForm expiresAt={otpState.expiresAt} initialCountdown={otpState.remainingSeconds} />
+  return (
+    <OTPForm
+      expiresAt={otpState.expiresAt}
+      // we are passing the .source not the regex cuz RegExp objects cannot be serialized server to client / RSC boundry.
+      formPatternAsString={OTP_DIGITS_ONLY_RULE.source}
+      initialCountdown={otpState.remainingSeconds}
+    />
+  )
 }

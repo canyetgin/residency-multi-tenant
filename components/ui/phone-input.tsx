@@ -152,8 +152,8 @@ const CountrySelect = ({
   const t = useTranslations("auth")
 
   const scrollAreaRef = useRef<HTMLDivElement>(null)
-  const [searchValue, setSearchValue] = useState("")
-  const [isOpen, setIsOpen] = useState(false)
+  const [searchValue, setSearchValue] = useState<string>("")
+  const [isOpen, setIsOpen] = useState<boolean>(false)
 
   const selectedCountryName = countryList.find((option) => option.value === selectedCountry)?.label
 

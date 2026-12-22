@@ -1,71 +1,129 @@
+import { DEFAULT_BLOG_PAGE_SIZE, DEFAULT_CATEGORY_PAGE_SIZE } from "@/features/blog/constants"
 import { z } from "zod"
+import { LocaleParamSchema, PaginationParamsSchema, SlugParamSchema } from "./common.schema"
 
-export const mediaDTOSchema = z.object({
-  url: z.string(),
-  alternativeText: z.string().nullable(),
-  width: z.number().nullable(),
-  height: z.number().nullable(),
+export const GetArticlesParamsSchema = z.object({
+  ...LocaleParamSchema.shape,
+  ...PaginationParamsSchema.shape,
+  pageSize: z.coerce.number().int().positive().max(100).catch(DEFAULT_BLOG_PAGE_SIZE),
+  categorySlug: SlugParamSchema.shape.slug.optional(),
 })
 
-export type ArticleMedia = z.infer<typeof mediaDTOSchema>
+export const GetCategoriesParamsSchema = z.object({
+  ...LocaleParamSchema.shape,
+  ...PaginationParamsSchema.shape,
+  pageSize: z.coerce.number().int().positive().max(100).catch(DEFAULT_CATEGORY_PAGE_SIZE),
+})
 
-export const articleBlockDTOSchema = z.discriminatedUnion("__component", [
-  z.object({
-    __component: z.literal("shared.rich-text"),
-    id: z.number(),
-    body: z.string(),
-  }),
-  z.object({
-    __component: z.literal("shared.quote"),
-    id: z.number(),
-    title: z.string().nullable(),
-    body: z.string().nullable(),
-  }),
-  z.object({
-    __component: z.literal("shared.media"),
-    id: z.number(),
-    file: mediaDTOSchema.nullable(),
-  }),
-  z.object({
-    __component: z.literal("shared.slider"),
-    id: z.number(),
-    files: z.array(mediaDTOSchema),
-  }),
-])
+export type GetArticlesParams = Partial<z.input<typeof GetArticlesParamsSchema>>
+export type GetCategoriesParams = Partial<z.input<typeof GetCategoriesParamsSchema>>
 
-export type ArticleBlock = z.infer<typeof articleBlockDTOSchema>
+export const mediaDTOSchema = z.object({
+  id: z.number(),
+  documentId: z.string().nullish(),
+  url: z.string(),
+  alternativeText: z.string().nullish(),
+  width: z.number().nullish(),
+  height: z.number().nullish(),
+})
 
-export const articleDTOSchema = z.object({
-  documentId: z.string(),
-  title: z.string(),
-  description: z.string().nullable(),
+export type Media = z.infer<typeof mediaDTOSchema>
+
+export const authorDTOSchema = z.object({
+  id: z.number(),
+  documentId: z.string().nullish(),
+  name: z.string(),
+})
+
+export type Author = z.infer<typeof authorDTOSchema>
+
+export const categorySummaryDTOSchema = z.object({
+  id: z.number(),
+  documentId: z.string().nullish(),
+  name: z.string(),
   slug: z.string(),
-  locale: z.string(),
-  publishedAt: z.string(),
-  cover: mediaDTOSchema.nullable(),
-  author: z
-    .object({
-      documentId: z.string(),
-      name: z.string(),
-    })
-    .nullable(),
-  categories: z.array(
-    z.object({
-      documentId: z.string(),
-      name: z.string(),
-      slug: z.string(),
-    })
-  ),
-  blocks: z.array(articleBlockDTOSchema),
+})
+
+export const categoryDTOSchema = categorySummaryDTOSchema.extend({
+  description: z.string().nullish(),
+  locale: LocaleParamSchema.shape.locale,
   localizations: z
     .array(
       z.object({
-        locale: z.string(),
+        id: z.number(),
+        documentId: z.string().nullish(),
+        locale: LocaleParamSchema.shape.locale,
+        slug: z.string(),
+        name: z.string(),
+      })
+    )
+    .nullish(),
+})
+
+export type Category = z.infer<typeof categoryDTOSchema>
+
+export const categoriesDTOSchema = z.array(categoryDTOSchema)
+
+export type Categories = z.infer<typeof categoriesDTOSchema>
+
+export const articleBlockSchema = z.discriminatedUnion("__component", [
+  z
+    .object({
+      id: z.number(),
+      __component: z.literal("shared.rich-text"),
+      body: z.string().nullish(),
+    })
+    .loose(),
+  z
+    .object({
+      id: z.number(),
+      __component: z.literal("shared.quote"),
+      title: z.string().nullish(),
+      body: z.string().nullish(),
+    })
+    .loose(),
+  z
+    .object({
+      id: z.number(),
+      __component: z.literal("shared.media"),
+      file: mediaDTOSchema.nullish(),
+    })
+    .loose(),
+  z
+    .object({
+      id: z.number(),
+      __component: z.literal("shared.slider"),
+      files: z.array(mediaDTOSchema).nullish(),
+    })
+    .loose(),
+])
+
+export type ArticleBlock = z.infer<typeof articleBlockSchema>
+
+export const articleDTOSchema = z.object({
+  id: z.number(),
+  documentId: z.string().nullish(),
+  title: z.string(),
+  description: z.string().nullish(),
+  slug: z.string(),
+  locale: LocaleParamSchema.shape.locale,
+  publishedAt: z.string().nullish(),
+  updatedAt: z.string().nullish(),
+  cover: mediaDTOSchema.nullish(),
+  author: authorDTOSchema.nullish(),
+  categories: z.array(categorySummaryDTOSchema).nullish(),
+  blocks: z.array(articleBlockSchema).nullish(),
+  localizations: z
+    .array(
+      z.object({
+        id: z.number(),
+        documentId: z.string().nullish(),
+        locale: LocaleParamSchema.shape.locale,
         slug: z.string(),
         title: z.string(),
       })
     )
-    .optional(),
+    .nullish(),
 })
 
 export type Article = z.infer<typeof articleDTOSchema>

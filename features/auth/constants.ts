@@ -20,3 +20,16 @@ export const AUTH_SESSION_COOKIE_OPTIONS = {
   path: "/",
   maxAge: 60 * 60 * 24 * 7,
 } as const
+
+export const PASSWORD_MIN_LENGTH = 8
+export const PASSWORD_MAX_LENGTH = 128
+
+export const PASSWORD_RULES = {
+  uppercase: /\p{Lu}/u,
+  number: /\p{Nd}/u,
+  specialCharacter: /[\p{P}\p{S}]/u,
+  minLength: PASSWORD_MIN_LENGTH,
+  maxLength: PASSWORD_MAX_LENGTH,
+} as const
+
+export const OTP_DIGITS_ONLY_RULE = /^\d+$/

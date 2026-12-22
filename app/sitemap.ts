@@ -1,55 +1,41 @@
-import { buildSitemapEntries, SiteMapVideo, slugify } from "@/lib/seo"
+import { getAllArticles, getAllCategories } from "@/features/blog/queries"
+import { LOCALES, StaticPathname } from "@/i18n/routing"
+import { buildSitemapEntry } from "@/lib/seo"
 import { MetadataRoute } from "next"
-import { cacheLife, cacheTag } from "next/cache"
 
 const NEXT_BUILD_DATE = new Date()
-
-const STATIC_PATHS: `/${string}`[] = ["/", "/about", "/contact"]
-
-type Post = {
-  id: number
-  title: string
-  published_at: string
-  edited_at: string | null
-  cover_image: string | null
-  videos: SiteMapVideo[] | null
-}
-
-const getCachedBlogSitemapEntries = async (): Promise<MetadataRoute.Sitemap> => {
-  //considering ISR pages, so it wont generate only at build time even we add new slugs to blogs
-  "use cache"
-  cacheLife("days")
-  cacheTag("sitemap-blog-entries")
-
-  const res = await fetch("https://dev.to/api/articles")
-
-  if (!res.ok) {
-    //if you throw err, it will prevent caching on error states
-    throw new Error(`Failed to fetch Dev.to articles: ${res.status}`)
-  }
-
-  const posts = (await res.json()) as Post[]
-
-  return (posts ?? []).flatMap((post) => {
-    const unicodeSlug = slugify(post.title)
-    const lastModified = post?.edited_at || post?.published_at
-    const images = post?.cover_image
-    const videos = post?.videos
-
-    return buildSitemapEntries({
-      path: `/blog/${unicodeSlug}`,
-      lastModified: lastModified ? new Date(lastModified) : undefined,
-      images: images ?? undefined,
-      videos: videos ?? undefined,
-    })
-  })
-}
+const STATIC_PATHS: StaticPathname[] = ["/", "/about", "/contact", "/blog"]
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const blogEntries = await getCachedBlogSitemapEntries()
-  const staticEntries = STATIC_PATHS.flatMap((path) =>
-    buildSitemapEntries({ path, lastModified: NEXT_BUILD_DATE })
+  const [articles, categories] = await Promise.all([getAllArticles(), getAllCategories()])
+
+  const staticEntries = STATIC_PATHS.flatMap((pathname) =>
+    LOCALES.map((locale) =>
+      buildSitemapEntry({
+        pathname,
+        locale,
+        lastModified: NEXT_BUILD_DATE,
+      })
+    )
   )
 
-  return [...staticEntries, ...blogEntries]
+  const articleEntries = articles.map((article) =>
+    buildSitemapEntry({
+      pathname: "/blog/[slug]",
+      locale: article.locale,
+      content: article,
+      lastModified: article.updatedAt ?? article.publishedAt ?? undefined,
+      images: article.cover?.url ?? undefined,
+    })
+  )
+
+  const categoryEntries = categories.map((category) =>
+    buildSitemapEntry({
+      pathname: "/blog/category/[slug]",
+      locale: category.locale,
+      content: category,
+    })
+  )
+
+  return [...staticEntries, ...articleEntries, ...categoryEntries]
 }

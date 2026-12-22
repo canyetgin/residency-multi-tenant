@@ -5,20 +5,16 @@ import { Field, FieldError, FieldGroup } from "@/components/ui/field"
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp"
 import { toast } from "@/components/ui/toast"
 import { otpResendAction, otpResetSessionAction, otpVerifyAction } from "@/features/auth/actions"
-import { OTP_DIGITS_ONLY_RULE, OTPSchema, type OTPInput } from "@/schemas/auth.schema"
+import { OTPSchema, type OTPInput } from "@/schemas/auth.schema"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { MailIcon, RefreshCwIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState, useTransition } from "react"
 import { Controller, useForm } from "react-hook-form"
+import { OTPFormProps } from "../types"
 
-type OTPFormProps = {
-  expiresAt: number
-  initialCountdown: number
-}
-
-export const OTPForm = ({ expiresAt, initialCountdown }: OTPFormProps) => {
+export const OTPForm = ({ expiresAt, initialCountdown, formPatternAsString }: OTPFormProps) => {
   const t = useTranslations("auth")
 
   const searchParams = useSearchParams()
@@ -26,7 +22,7 @@ export const OTPForm = ({ expiresAt, initialCountdown }: OTPFormProps) => {
 
   const overriddenExpiresAtRef = useRef<number | null>(null)
 
-  const [countdown, setCountdown] = useState(initialCountdown)
+  const [countdown, setCountdown] = useState<number>(initialCountdown)
 
   const [isPendingResend, startTransitionResend] = useTransition()
   const [isPendingSwitch, startTransitionSwitch] = useTransition()
@@ -129,7 +125,7 @@ export const OTPForm = ({ expiresAt, initialCountdown }: OTPFormProps) => {
                   id="otp-verification"
                   maxLength={6}
                   autoComplete="one-time-code"
-                  pattern={OTP_DIGITS_ONLY_RULE.source}
+                  pattern={formPatternAsString}
                   aria-label={t("otpLabel")}
                   aria-invalid={fieldState.invalid}
                   aria-disabled={isDisabled}
